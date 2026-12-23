@@ -1,0 +1,25 @@
+# Dependencies / build
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+
+# Maxfiy qiymatlar — HECH QACHON git ga qo'shilmasin
+.env
+.env.*
+!.env.example
+
+# Vaqtinchalik va tizim fayllari
+*.log
+*.tmp
+*.tmp.*
+*.bak
+*.orig
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Arxivlar va chiqishlar
+*.zip

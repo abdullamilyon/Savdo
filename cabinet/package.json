@@ -1,0 +1,13 @@
+{
+  "name": "savdo-cabinet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/nav.test.js test/pages.test.js",
+    "check": "node --check js/app.js"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.0"
+  }
+}

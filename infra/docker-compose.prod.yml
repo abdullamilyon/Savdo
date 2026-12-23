@@ -1,0 +1,94 @@
+# Prod: PostgreSQL tashqariga ochiq emas, HTTPS Caddy orqali, migratsiya alohida bir martalik servis.
+# Ishga tushirish: docs/DEPLOY.md
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: savdo
+      POSTGRES_USER: savdo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?env kerak}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # ports yo'q: faqat ichki tarmoq
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U savdo -d savdo"]
+      interval: 10s
+      retries: 5
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    command: ["node", "dist/migrate-cli.js"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://savdo:${POSTGRES_PASSWORD}@postgres:5432/savdo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://savdo:${POSTGRES_PASSWORD}@postgres:5432/savdo
+      PORT: "3000"
+      TRUST_PROXY: "1"   # Caddy orqasida: IP cheklovi haqiqiy mijoz IP sini ishlatadi
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose: ["3000"]
+
+  # CRM worker: alohida jarayon. Standart o'chiq (profile: crm). Vendor adapterlari tasdiqlanmaguncha
+  # har job NOT_SUPPORTED bilan failed bo'ladi — shuning uchun ishga tushirish faqat adapter tasdiqlangach.
+  crm-worker:
+    profiles: ["crm"]
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    command: ["node", "dist/crm/worker-main.js"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://savdo:${POSTGRES_PASSWORD}@postgres:5432/savdo
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  bot:
+    build:
+      context: ..
+      dockerfile: bot/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "3100"
+    depends_on: [api]
+    expose: ["3100"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api, bot]
+    environment:
+      DOMAIN: ${DOMAIN:?FILL: domen nomi}
+      API_DOMAIN: ${API_DOMAIN:?FILL: API domen nomi}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../miniapp/src:/srv/miniapp/src:ro
+      - ../miniapp/index.html:/srv/miniapp/index.html:ro
+      - ../cabinet:/srv/cabinet:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

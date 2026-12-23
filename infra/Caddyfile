@@ -1,0 +1,44 @@
+# HTTPS avtomatik (Let's Encrypt). Ikki domen (FILL: haqiqiy domenlar, DNS A yozuvi serverga):
+#   DOMAIN      — Mini App (/) va Super Admin/firma kabineti (/cabinet/)
+#   API_DOMAIN  — backend API va Telegram webhook (/telegram/*)
+
+{$DOMAIN} {
+	encode zstd gzip
+	root * /srv/miniapp
+	handle /cabinet/* {
+		uri strip_prefix /cabinet
+		root * /srv/cabinet
+		file_server
+	}
+	handle {
+		file_server
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	handle /telegram/* {
+		reverse_proxy bot:3100
+	}
+	handle {
+		reverse_proxy api:3000
+	}
+	log {
+		output stdout
+		format json
+	}
+}

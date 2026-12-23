@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Savdo platformasi</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root { --bg:#f6f7f9; --fg:#14161a; --muted:#6b7280; --card:#fff; --accent:#2563eb; --danger:#b91c1c; --ok:#15803d; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0f1115; --fg:#e8eaed; --muted:#9aa0a6; --card:#181b21; --accent:#60a5fa; --danger:#f87171; --ok:#4ade80; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.4 system-ui,sans-serif; background:var(--bg); color:var(--fg); padding:env(safe-area-inset-top,0) 12px env(safe-area-inset-bottom,0); }
+    h1 { font-size:18px; margin:12px 0; } h2 { font-size:16px; margin:16px 0 8px; }
+    .card { background:var(--card); border-radius:12px; padding:12px; margin:8px 0; }
+    input, textarea { width:100%; padding:10px; border-radius:8px; border:1px solid #9ca3af; font:inherit; margin:4px 0; background:transparent; color:inherit; }
+    button { padding:10px 14px; border-radius:8px; border:0; background:var(--accent); color:#fff; font:inherit; margin:4px 4px 4px 0; }
+    button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+    button.danger { background:var(--danger); }
+    .muted { color:var(--muted); font-size:13px; } .err { color:var(--danger); min-height:1.2em; } .ok { color:var(--ok); }
+    .row { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+    .hidden { display:none !important; }
+    ul { list-style:none; padding:0; margin:0; } li { padding:8px 0; border-bottom:1px solid rgba(127,127,127,.2); }
+    .shop { background:#0b0b0c; min-height:100vh; color:#f5f5f5; }
+    .shop .bar { position:sticky; top:0; z-index:5; background:#0b0b0c; padding:8px 10px; border-bottom:1px solid #222; }
+    .chips { display:flex; gap:8px; overflow-x:auto; padding:6px 0; }
+    .chip { padding:8px 12px; border-radius:18px; border:1px solid #333; background:#17171a; color:#f5f5f5; white-space:nowrap; }
+    .chip.on { background:#FFB900; color:#000; border-color:#FFB900; }
+    .cats { display:flex; gap:8px; overflow-x:auto; padding:6px 0; scroll-snap-type:x mandatory; }
+    .cat { scroll-snap-align:start; padding:8px 14px; border-radius:12px; background:#17171a; color:#ddd; border:0; white-space:nowrap; }
+    .cat.on { background:#FFB900; color:#000; font-weight:600; }
+    .search { background:#17171a; color:#f5f5f5; border:1px solid #2a2a2e; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px 10px 90px; }
+    .pcard { background:#141416; border-radius:14px; overflow:hidden; border:1px solid #222; }
+    .gallery { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; aspect-ratio:1/1; background:#1d1d21; }
+    .gallery img { flex:0 0 100%; width:100%; height:100%; object-fit:cover; scroll-snap-align:center; }
+    .pbody { padding:8px; }
+    .pname { font-size:14px; font-weight:600; min-height:2.6em; }
+    .unit { color:#9a9aa0; font-size:12px; }
+    .price { color:#FFB900; font-weight:700; font-size:16px; }
+    .oldp { text-decoration:line-through; color:#777; font-size:12px; margin-right:6px; }
+    .nope { color:#9a9aa0; font-size:12px; }
+    .addbtn { width:100%; margin-top:6px; background:#FFB900; color:#000; font-weight:600; }
+    .bottom { position:fixed; bottom:0; left:0; right:0; display:flex; gap:6px; align-items:center; background:#0b0b0c; padding:8px; border-top:1px solid #222; }
+    .bottom .total { margin-left:auto; color:#FFB900; font-weight:700; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,.8); display:flex; align-items:flex-end; z-index:20; }
+    .sheet { background:#141416; width:100%; max-height:85vh; overflow:auto; border-radius:16px 16px 0 0; padding:12px; color:#f5f5f5; }
+    .sheet img { width:100%; border-radius:10px; }
+    .vrow { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #222; }
+    .toast { position:fixed; bottom:70px; left:50%; transform:translateX(-50%); background:#FFB900; color:#000; padding:8px 14px; border-radius:10px; z-index:30; }
+    .lang { background:#17171a; color:#f5f5f5; border:1px solid #333; border-radius:8px; padding:4px; width:auto; margin:0; }
+  </style>
+</head>
+<body>
+  <h1>Savdo platformasi</h1>
+  <div id="boot" class="card muted">Yuklanmoqda…</div>
+
+  <section id="customer" class="hidden shop">
+    <header class="bar">
+      <div class="row"><strong id="shopTitle">Savdo</strong>
+        <select id="lang" class="lang"><option value="uz">O'zbek</option><option value="ru">Русский</option></select></div>
+      <div id="storeChips" class="chips"></div>
+      <div id="storeGate" class="gate hidden">
+        <input id="storePw" type="password" placeholder="Do'kon paroli">
+        <button id="btnUnlock">Ochish</button>
+        <div id="gateErr" class="err"></div>
+      </div>
+      <div id="catBar" class="cats"></div>
+      <input id="searchBox" class="search" placeholder="Qidiruv">
+    </header>
+    <main id="grid" class="grid"></main>
+    <nav class="bottom">
+      <button id="navSearch" class="secondary">Qidiruv</button>
+      <button id="navCart" class="secondary">Savat</button>
+      <button id="navMe" class="secondary">Men</button>
+      <span id="navTotal" class="total">0 so'm</span>
+    </nav>
+    <div id="modal" class="modal hidden"><div class="sheet" id="sheet"></div></div>
+    <div id="toast" class="toast hidden"></div>
+    <div id="catErr" class="err"></div>
+    <select id="regionSel" class="lang hidden"></select>
+    <div class="card"><button id="btnCompany" class="secondary hidden">Firma kabineti</button>
+      <button id="btnWorkplace" class="secondary hidden">Ish joylarim</button>
+      <button id="btnStore" class="secondary hidden">Do'kon kabineti</button>
+      <button id="btnAdmin" class="secondary hidden">Super Admin kirish</button></div>
+  </section>
+
+  <section id="company" class="hidden">
+    <div class="card">
+      <div class="row"><h2>Firmalarim</h2><button id="btnCompanyBack" class="secondary">Orqaga</button></div>
+      <ul id="myCompanies"></ul>
+    </div>
+    <div id="companyDetail" class="hidden">
+      <div class="card"><h2 id="companyTitle"></h2><div id="companySummary" class="muted"></div></div>
+      <div class="card"><h2>Buyurtmalar</h2><ul id="orders"></ul></div>
+      <div class="card"><h2>Mahsulotlar va narxlar</h2><ul id="products"></ul></div>
+      <div class="card"><h2>Xodimlar</h2><ul id="staff"></ul>
+        <input id="staffTg" inputmode="numeric" placeholder="Menejer Telegram ID">
+        <button id="btnAddManager">Menejer qo'shish</button>
+      </div>
+      <div id="companyErr" class="err"></div>
+      <div id="companyOk" class="ok"></div>
+    </div>
+  </section>
+
+  <section id="store" class="hidden">
+    <div class="card">
+      <div class="row"><h2>Do'konlarim</h2><button id="btnStoreBack" class="secondary">Orqaga</button></div>
+      <ul id="myStores"></ul>
+    </div>
+    <div id="storeDetail" class="hidden">
+      <div class="card"><h2 id="storeTitle"></h2><div id="storeSummary" class="muted"></div></div>
+      <div class="card"><h2>Buyurtmalar</h2><ul id="storeOrders"></ul></div>
+      <div class="card"><h2>Ombor</h2><ul id="inventory"></ul></div>
+      <div class="card"><h2>Sozlamalar</h2>
+        <input id="setName" placeholder="Do'kon nomi">
+        <input id="setMin" inputmode="decimal" placeholder="Minimal buyurtma summasi (so'm)">
+        <button id="btnSaveSettings">Saqlash</button>
+        <input id="setLat" inputmode="decimal" placeholder="Kenglik (lat)">
+        <input id="setLng" inputmode="decimal" placeholder="Uzunlik (lng)">
+        <button id="btnSaveLocation">Lokatsiyani saqlash</button>
+      </div>
+      <div class="card"><h2>Yetkazib berish hududi</h2><ul id="districts"></ul><button id="btnSaveDistricts">Hududni saqlash</button></div>
+      <div class="card"><h2>Yetkazish shartlari</h2>
+        <input id="dFee" inputmode="decimal" placeholder="Yetkazish narxi (so'm)">
+        <input id="dEta" inputmode="numeric" placeholder="Muddat (daqiqa)">
+        <input id="dFree" inputmode="decimal" placeholder="Bepul chegara (bo'sh = o'zgarmaydi)">
+        <button id="btnSaveDelivery">Shartlarni saqlash</button>
+      </div>
+      <div class="card"><h2>Yetkazishlar</h2><ul id="deliveries"></ul>
+        <input id="dCourier" inputmode="numeric" placeholder="Kuryer Telegram ID">
+        <input id="dReason" placeholder="Muvaffaqiyatsizlik sababi (faqat rad uchun)">
+      </div>
+      <div class="card"><h2>Moliya (30 kun)</h2><ul id="finance"></ul></div>
+      <div id="storeErr" class="err"></div>
+      <div id="storeOk" class="ok"></div>
+    </div>
+  </section>
+
+  <section id="workplace" class="hidden">
+    <div class="card">
+      <div class="row"><h2>Ish joylarim</h2><button id="btnWorkplaceBack" class="secondary">Orqaga</button></div>
+      <ul id="workplaces"></ul>
+    </div>
+  </section>
+
+  <section id="adminLogin" class="hidden">
+    <div class="card">
+      <h2>Super Admin</h2>
+      <p class="muted">Telegram ID va parol, so'ng authenticator kodi. Telegram o'zi kirish uchun yetarli emas.</p>
+      <div id="stepPw">
+        <input id="saTg" inputmode="numeric" placeholder="Telegram ID">
+        <input id="saPw" type="password" placeholder="Parol">
+        <button id="btnSaPw">Davom etish</button>
+      </div>
+      <div id="stepTotp" class="hidden">
+        <input id="saCode" inputmode="numeric" maxlength="6" placeholder="6 raqamli kod">
+        <button id="btnSaTotp">Kirish</button>
+      </div>
+      <div id="saLoginErr" class="err"></div>
+      <button id="btnSaBack" class="secondary">Orqaga</button>
+    </div>
+  </section>
+
+  <section id="adminPanel" class="hidden">
+    <div class="card">
+      <div class="row"><h2>Xavfsizlik</h2><button id="btnSaOut" class="secondary">Chiqish</button></div>
+      <div id="status" class="muted">…</div>
+      <button id="btnRevokeAdmins" class="danger">Boshqa admin sessiyalarini bekor qilish</button>
+    </div>
+    <div class="card">
+      <h2>Favqulodda bloklash</h2>
+      <input id="lockReason" placeholder="Sabab (kamida 5 belgi)">
+      <button id="btnLockOn" class="danger">Bloklash</button>
+      <button id="btnLockOff" class="secondary">Blokdan chiqarish</button>
+    </div>
+    <div class="card"><h2>Ogohlantirishlar</h2><ul id="alerts"></ul></div>
+    <div class="card"><h2>Xarita va ro'yxat</h2>
+      <p class="muted">Xarita ko'rinishi: filtrlangan ro'yxat (koordinatalar bilan). Interaktiv xarita qatlami keyingi ish.</p>
+      <select id="mKind"><option value="">Barchasi</option><option value="company">Firmalar</option><option value="store">Do'konlar</option></select>
+      <select id="mStatus"><option value="">Holat: barchasi</option><option value="active">Faol</option><option value="blocked">Bloklangan</option></select>
+      <select id="mType"><option value="">Do'kon turi: barchasi</option><option value="oziq_ovqat">Oziq-ovqat</option><option value="kiyim">Kiyim-kechak</option><option value="qurilish">Qurilish</option><option value="boshqa">Boshqa</option></select>
+      <input id="mDistrict" inputmode="numeric" placeholder="Tuman ID">
+      <input id="mQ" placeholder="Nom bo'yicha qidiruv">
+      <button id="btnMap">Ko'rsatish</button>
+      <ul id="mapList"></ul>
+    </div>
+    <div class="card"><h2>Xabar yuborish</h2>
+      <select id="bKind"><option value="text">Oddiy matn</option><option value="image">Rasmli</option><option value="important">Muhim e'lon</option><option value="promo">Aksiya</option><option value="technical">Texnik ogohlantirish</option></select>
+      <input id="bTitle" placeholder="Sarlavha (ixtiyoriy)">
+      <textarea id="bBody" rows="3" placeholder="Matn"></textarea>
+      <input id="bImage" placeholder="Rasm URL (https, rasmli xabar uchun)">
+      <select id="bAud"><option value="all_users">Barcha foydalanuvchilar</option><option value="all_companies">Barcha firmalar</option><option value="all_stores">Barcha do'konchilar</option><option value="companies">Tanlangan firmalar (ID)</option><option value="stores">Tanlangan do'konlar (ID)</option><option value="users">Telegram ID lar</option><option value="helpers">Yordamchilar</option></select>
+      <input id="bIds" placeholder="ID lar (vergul bilan)">
+      <button id="btnBPreview">Qabul qiluvchilar sonini ko'rish</button>
+      <div id="bCount" class="muted"></div>
+      <button id="btnBSend" class="danger" disabled>Tasdiqlab yuborish</button>
+      <ul id="bHistory"></ul>
+    </div>
+    <div class="card"><h2>Faol sessiyalar</h2><ul id="sessions"></ul></div>
+    <div class="card"><h2>Yordamchilar</h2><ul id="helpers"></ul>
+      <input id="hTg" inputmode="numeric" placeholder="Yordamchi Telegram ID (avval botga kirgan bo'lsin)">
+      <label class="muted"><input type="checkbox" class="perm" value="stats.view"> stats.view</label>
+      <label class="muted"><input type="checkbox" class="perm" value="companies.view"> companies.view</label>
+      <label class="muted"><input type="checkbox" class="perm" value="companies.edit"> companies.edit</label>
+      <label class="muted"><input type="checkbox" class="perm" value="stores.view"> stores.view</label>
+      <label class="muted"><input type="checkbox" class="perm" value="users.manage"> users.manage</label>
+      <label class="muted"><input type="checkbox" class="perm" value="orders.view"> orders.view</label>
+      <button id="btnAddHelper">Yordamchi qo'shish</button>
+    </div>
+    <div class="card"><h2>Limitlar</h2>
+      <input id="limCo" inputmode="numeric" placeholder="Firmalar limiti">
+      <input id="limSt" inputmode="numeric" placeholder="Firmaga do'konlar limiti">
+      <button id="btnLimits">Saqlash</button>
+    </div>
+    <div class="card"><h2>Qurilmalar</h2><ul id="devices"></ul></div>
+    <div class="card"><h2>Foydalanuvchi</h2>
+      <input id="uq" placeholder="Ism yoki Telegram ID">
+      <button id="btnUserSearch">Qidirish</button>
+      <ul id="users"></ul>
+    </div>
+    <div class="card"><h2>Firmalar</h2><ul id="companies"></ul></div>
+    <div id="adminErr" class="err"></div>
+    <div id="adminOk" class="ok"></div>
+  </section>
+
+  <script>window.SAVDO_API = 'https://api.example.uz';</script>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
